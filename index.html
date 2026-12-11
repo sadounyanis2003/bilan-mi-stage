@@ -145,7 +145,7 @@ body{margin:0;background:var(--color-bg)}#page{max-width:1180px;margin:0 auto;pa
 <div class='ms-head' id='message-1'><span class='ms-n'>1</span><h2 class='ms-head-t'><span data-si='avance'>Le stage avance plus vite que prévu</span><span data-si='retard' hidden>Le stage est en retard sur le planning</span></h2></div>
 <section class='ms-card' id='prevu-reel' data-embeddable>
 <h3 class='ms-h2'>Prévu et réalisé, partie par partie</h3>
-<p class='ms-sub'>Date moyenne de fin des tâches de chaque partie : prévue, puis réelle. Plus la barre est courte, plus la partie a été terminée tôt dans le stage.</p>
+<p class='ms-sub'>Date de fin de chaque partie, prévue puis réelle : celle de sa dernière tâche terminée. Plus la barre est courte, plus la partie a été terminée tôt dans le stage.</p>
 <div class='ms-legend'><span><i class='ms-sw'></i>Prévu</span><span><i class='ms-sw ms-sw-a'></i>Réalisé</span><span>Cliquer sur une partie pour voir ses tâches, une par une.</span><button type='button' class='ms-toggle' id='montrer-retards' data-bascule aria-pressed='false'>Montrer les retards</button></div>
 <div class='ms-histo dash-skeleton' data-draw='c-parties' data-source='volets'></div>
 <div class='ms-aleas' id='aleas' data-aleas hidden>
@@ -211,9 +211,9 @@ const faits=taches.filter(t=>t.statut==='Done'),plan=taches.filter(t=>t.planifie
 const prevus=plan.filter(t=>ms.jour(t.prevu_fin)<=a),avance=faits.filter(t=>t.ecart_jours<0),retard=faits.filter(t=>t.ecart_jours>0);
 return [{total:taches.length,terminees:faits.length,restantes:taches.length-faits.length,plan_total:plan.length,plan_termine:planFaits.length,prevu_a_date:prevus.length,part_plan:pct(planFaits.length,plan.length),part_prevue:pct(prevus.length,plan.length),temps_ecoule:pct(Math.max(0,Math.min(a,ms.FIN)-ms.DEBUT),ms.FIN-ms.DEBUT),hors_plan:faits.filter(t=>!t.planifie).length,en_avance:avance.length,avance_moyenne:moy(avance),en_retard:retard.length,retard_moyen:moy(retard),a_l_heure:faits.filter(t=>t.ecart_jours===0).length,retard_ouvert:plan.filter(t=>t.statut!=='Done'&&ms.jour(t.prevu_fin)<a).length}];
 }});
-dash.calc('volets',{title:'Prévu et réalisé par partie',description:'Pour chaque partie du stage : le nombre de tâches, et la date moyenne de fin de ses tâches planifiées et terminées, prévue puis réelle, comptée en jours depuis le début du stage.',inputs:['taches'],fn:(taches)=>d3.rollups(taches,g=>{
-const pl=g.filter(t=>t.planifie),pf=pl.filter(t=>t.ecart_jours!=null),jp=pf.length?Math.round(d3.mean(pf,t=>t.jours_prevus)):null,jr=pf.length?Math.round(d3.mean(pf,t=>t.jours_reels)):null;
-return {volet:g[0].volet,ordre:g[0].volet_ordre,total:g.length,terminees:g.filter(t=>t.statut==='Done').length,plan_total:pl.length,plan_termine:pl.filter(t=>t.statut==='Done').length,hors_plan:g.filter(t=>!t.planifie&&t.statut==='Done').length,en_avance:pf.filter(t=>t.ecart_jours<0).length,en_retard:pf.filter(t=>t.ecart_jours>0).length,jours_prevus:jp,jours_reels:jr,fin_prevue_moyenne:jp==null?null:ms.iso(ms.DEBUT+jp*ms.J),fin_reelle_moyenne:jr==null?null:ms.iso(ms.DEBUT+jr*ms.J),ecart_moyen_jours:jp==null?null:jr-jp};
+dash.calc('volets',{title:'Prévu et réalisé par partie',description:'Pour chaque partie du stage : le nombre de tâches, et sa date de fin, c’est-à-dire la date la plus tardive de ses tâches planifiées et terminées, prévue puis réelle, comptée en jours depuis le début du stage.',inputs:['taches'],fn:(taches)=>d3.rollups(taches,g=>{
+const pl=g.filter(t=>t.planifie),pf=pl.filter(t=>t.ecart_jours!=null),jp=pf.length?d3.max(pf,t=>t.jours_prevus):null,jr=pf.length?d3.max(pf,t=>t.jours_reels):null;
+return {volet:g[0].volet,ordre:g[0].volet_ordre,total:g.length,terminees:g.filter(t=>t.statut==='Done').length,plan_total:pl.length,plan_termine:pl.filter(t=>t.statut==='Done').length,hors_plan:g.filter(t=>!t.planifie&&t.statut==='Done').length,en_avance:pf.filter(t=>t.ecart_jours<0).length,en_retard:pf.filter(t=>t.ecart_jours>0).length,jours_prevus:jp,jours_reels:jr,fin_prevue:jp==null?null:ms.iso(ms.DEBUT+jp*ms.J),fin_reelle:jr==null?null:ms.iso(ms.DEBUT+jr*ms.J),ecart_fin_jours:jp==null?null:jr-jp};
 },t=>t.volet).map(e=>e[1]).sort((x,y)=>x.ordre-y.ordre)});
 dash.calc('chaine',{title:'Chaîne réel → sim → réel',description:'Les trois étapes de la chaîne et la date à laquelle chacune a été franchie.',inputs:['taches'],fn:(taches)=>[['reel_vers_sim','J16'],['apprentissage','B15'],['sim_vers_reel','B21']].map(e=>{const t=taches.find(x=>x.code===e[1]);return {etape:e[0],tache:t?t.tache:'',statut:t?t.statut:'',date:t&&t.statut==='Done'?t.reel_fin:null};})});
 
@@ -239,12 +239,12 @@ el.classList.toggle('ms-narrow',el.clientWidth<640);
 var tip=ms.el('ms-tip');tip.hidden=true;
 var plot=ms.el('ms-h-plot'),actif=null;
 d.forEach(function(r){
-var g=document.createElement('button'),bars=ms.el('ms-h-bars'),e=r.ecart_moyen_jours,sel=ms.partie===r.volet;
+var g=document.createElement('button'),bars=ms.el('ms-h-bars'),e=r.ecart_fin_jours,sel=ms.partie===r.volet;
 g.type='button';g.className='ms-h-g'+(sel?' ms-sel':'')+(e>0?' ms-h-late':'');g.setAttribute('aria-pressed',sel?'true':'false');
-if(e!=null)[['ms-h-col',r.fin_prevue_moyenne,r.jours_prevus],['ms-h-col ms-h-reel',r.fin_reelle_moyenne,r.jours_reels]].forEach(function(c){var col=ms.el(c[0]),bar=ms.el('ms-h-bar');bar.style.setProperty('--v',(Math.max(0,c[2])/max).toFixed(3));col.append(ms.el('ms-h-val',ms.fmt(ms.jour(c[1]))),bar);bars.append(col);});
-g.append(bars,ms.el('ms-h-nom',r.volet),ms.el('ms-h-gain '+(e==null?'':e<0?'ms-h-ok':e>0?'ms-h-bad':''),e==null?r.hors_plan+' tâches réalisées hors planning':ms.ecart(e,true)));
+if(e!=null)[['ms-h-col',r.fin_prevue,r.jours_prevus],['ms-h-col ms-h-reel',r.fin_reelle,r.jours_reels]].forEach(function(c){var col=ms.el(c[0]),bar=ms.el('ms-h-bar');bar.style.setProperty('--v',(Math.max(0,c[2])/max).toFixed(3));col.append(ms.el('ms-h-val',ms.fmt(ms.jour(c[1]))),bar);bars.append(col);});
+g.append(bars,ms.el('ms-h-nom',r.volet),ms.el('ms-h-gain '+(e==null?'':e<0?'ms-h-ok':e>0?'ms-h-bad':''),e==null?r.hors_plan+' tâches réalisées hors planning':ms.ecart(e)));
 if(r.en_retard)g.append(ms.el('ms-h-note',r.en_retard>1?r.en_retard+' retards rattrapés':'1 retard rattrapé'));
-var voir=function(ev){ms.montrer(tip,el,ev,[r.volet,e==null?null:'Fin prévue en moyenne : '+ms.fmtA(ms.jour(r.fin_prevue_moyenne)),e==null?null:'Fin réelle en moyenne : '+ms.fmtA(ms.jour(r.fin_reelle_moyenne)),r.plan_termine+' tâches planifiées terminées sur '+r.plan_total,r.hors_plan?r.hors_plan+' réalisées en plus du planning':null]);};
+var voir=function(ev){ms.montrer(tip,el,ev,[r.volet,e==null?null:'Fin prévue de la partie : '+ms.fmtA(ms.jour(r.fin_prevue)),e==null?null:'Fin réelle de la partie : '+ms.fmtA(ms.jour(r.fin_reelle)),r.plan_termine+' tâches planifiées terminées sur '+r.plan_total,r.hors_plan?r.hors_plan+' réalisées en plus du planning':null]);};
 g.addEventListener('pointerenter',voir);g.addEventListener('pointermove',voir);g.addEventListener('pointerleave',function(){tip.hidden=true;});
 g.addEventListener('click',function(){ms.partie=sel?null:r.volet;ms.refocus=r.volet;dash.draw('c-parties');dash.draw('l-taches');});
 if(ms.refocus===r.volet)actif=g;
